@@ -87,13 +87,18 @@ export class ApprovalBand extends owl.Component {
         }[step.state];
     }
 
+    // Odoo 20 draws icons with another font, under other names.
     stepIcon(step) {
         return {
-            waiting: "fa-circle-o",
-            asked: "fa-clock-o",
-            approved: "fa-check-circle",
-            refused: "fa-times-circle",
-        }[step.state];
+            waiting: ["fa-circle-o", "radio_button_unchecked"],
+            asked: ["fa-clock-o", "schedule"],
+            approved: ["fa-check-circle", "check_circle"],
+            refused: ["fa-times-circle", "cancel"],
+        }[step.state][owl.useProps ? 1 : 0];
+    }
+
+    get newIcons() {
+        return Boolean(owl.useProps);
     }
 
     async run(callback) {

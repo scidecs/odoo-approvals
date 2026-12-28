@@ -11,7 +11,7 @@ import logging
 from odoo import SUPERUSER_ID, api, fields, models, tools
 from odoo.exceptions import UserError, ValidationError
 
-from .compat import USER_GROUPS_FIELD, check_access, clicked_button, ormcache, person_in_request, registry_changed
+from .compat import CHECK_ICON, USER_GROUPS_FIELD, check_access, clicked_button, ormcache, person_in_request, registry_changed
 
 _logger = logging.getLogger(__name__)
 
@@ -164,6 +164,17 @@ class ApprovalFlowRule(models.Model):
         for rule in self:
             if rule.active and not rule.step_ids:
                 raise ValidationError(self.env._("Add at least one approval step."))
+
+    @api.model
+    def _get_view(self, view_id=None, view_type="form", **options):
+        arch, view = super()._get_view(view_id, view_type, **options)
+        for button in arch.xpath("//button[@name='action_requests']"):
+            button.set("icon", CHECK_ICON)
+        return arch, view
+
+    @api.model
+    def _set_activity_icon(self):
+        self.env.ref("scidecs_approvals.activity_type_approval").icon = CHECK_ICON
 
     def action_requests(self):
         self.ensure_one()

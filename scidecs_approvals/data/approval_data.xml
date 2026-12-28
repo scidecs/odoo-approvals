@@ -6,6 +6,7 @@
         <field name="res_model">approval.flow.request</field>
         <field name="delay_count">0</field>
     </record>
+    <function model="approval.flow.rule" name="_set_activity_icon"/>
     <data noupdate="1">
         <record id="cron_follow_up" model="ir.cron">
             <field name="name">Document Approvals: absences and late answers</field>

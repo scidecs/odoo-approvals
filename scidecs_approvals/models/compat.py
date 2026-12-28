@@ -45,6 +45,10 @@ LIST_VIEW = "list" if ODOO_MAJOR >= 18 else "tree"
 AVERAGE = {"aggregator": "avg"} if ODOO_MAJOR >= 18 else {"group_operator": "avg"}
 
 
+# Odoo 20 draws icons with another font, under other names.
+CHECK_ICON = "check_box" if ODOO_MAJOR >= 20 else "fa-check-square-o"
+
+
 def registry_changed(env):
     """Tell every worker to load the rules again. Odoo then calls ``_register_hook`` there, and browsers
     drop the views they kept, as those are stored per registry number."""

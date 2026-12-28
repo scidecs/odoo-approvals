@@ -8,7 +8,7 @@
                 <div t-if="this.data.refused" t-out="this.refusedText"/>
                 <div class="d-flex flex-wrap column-gap-3">
                     <span t-foreach="this.data.steps" t-as="step" t-key="step.id" t-att-class="this.stepClass(step)">
-                        <i t-attf-class="fa {{this.stepIcon(step)}} me-1"/><t t-out="step.name"/>: <t t-out="step.people"/>
+                        <i t-if="this.newIcons" class="oi me-1" t-att-data-icon="this.stepIcon(step)"/><i t-else="" t-attf-class="fa {{this.stepIcon(step)}} me-1"/><t t-out="step.name"/>: <t t-out="step.people"/>
                     </span>
                 </div>
                 <div t-if="this.data.hint" class="small" t-out="this.data.hint"/>
