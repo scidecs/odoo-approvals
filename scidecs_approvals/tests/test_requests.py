@@ -53,9 +53,10 @@ class TestApprovalRequests(ApprovalMixin, TransactionCase):
                     "name": "x", "res_model": "res.partner", "res_id": self.partner.id, "requester_id": user.id, "state": "approved"})
 
     def test_own_request(self):
+        rule = self._rule("res.partner", [self._step(self.asker)], button="create_company")
         with self.assertRaises(UserError):
-            self._start(self._step(self.asker))
-        self.Rule.search([]).allow_self = True
+            self._ask(self.partner)
+        rule.allow_self = True
         request = self._ask(self.partner)
         request.with_user(self.asker).action_approve()
         self.assertEqual(request.state, "approved")

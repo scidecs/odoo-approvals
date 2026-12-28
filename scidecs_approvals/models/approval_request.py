@@ -29,7 +29,8 @@ class ApprovalFlowRequest(models.Model):
     res_model = fields.Char(string="Document Model", required=True, readonly=True, index=True)
     res_id = fields.Many2oneReference(string="Document ID", model_field="res_model", required=True, readonly=True, index=True)
     document_type = fields.Char(readonly=True)
-    rule_id = fields.Many2one("approval.flow.rule", ondelete="set null", readonly=True, index=True, groups="scidecs_approvals.group_approval_manager")
+    rule_id = fields.Many2one("approval.flow.rule", string="Rule Set-up", ondelete="set null", readonly=True, index=True,
+                              groups="scidecs_approvals.group_approval_manager")
     rule_name = fields.Char(string="Rule", readonly=True)
     step_label = fields.Char(string="Held Step", readonly=True, help="The button or status the document is waiting for.")
     requester_id = fields.Many2one("res.users", string="Requested by", required=True, readonly=True, index=True)
@@ -42,7 +43,7 @@ class ApprovalFlowRequest(models.Model):
     state = fields.Selection([("pending", "Waiting"), ("approved", "Approved"), ("refused", "Refused"), ("cancelled", "Withdrawn")],
                              string="Status", default="pending", required=True, readonly=True, index=True, tracking=True)
     result = fields.Selection([("done", "Finished"), ("todo", "Requester must finish"), ("failed", "Could not be finished")],
-                              string="Document", readonly=True, help="What happened to the document after the approval.")
+                              string="After Approval", readonly=True, help="What happened to the document after the approval.")
     refuse_reason = fields.Text(string="Reason", readonly=True)
     date_done = fields.Datetime(string="Decided on", readonly=True)
     hours = fields.Float(string="Hours to Decide", readonly=True, **AVERAGE)
