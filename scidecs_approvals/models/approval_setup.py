@@ -109,9 +109,9 @@ class ApprovalFlowSetupLine(models.TransientModel):
     exists = fields.Boolean(string="Has a Rule")
     has_amount = fields.Boolean()
     currency_id = fields.Many2one(related="setup_id.currency_id")
-    amount_from = fields.Monetary(string="From Amount")
+    amount_from = fields.Monetary(string="From")
     user_ids = fields.Many2many("res.users", "approval_flow_setup_user_rel", "line_id", "user_id", string="Any One of",
                                 domain=[("share", "=", False)])
-    second_amount_from = fields.Monetary(string="Second from Amount")
+    second_amount_from = fields.Monetary(string="Second From")
     second_user_ids = fields.Many2many("res.users", "approval_flow_setup_second_rel", "line_id", "user_id",
                                        string="Then Any One of", domain=[("share", "=", False)])

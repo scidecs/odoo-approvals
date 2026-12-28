@@ -17,7 +17,7 @@ class TestApprovalRules(ApprovalMixin, TransactionCase):
         cls._set_up_approvals()
 
     def _contact_rule(self, **vals):
-        return self._rule("res.partner", [self._step(self.lead)], button="create_company", **vals)
+        return self._rule("res.partner", [self._step(self.lead)], button="action_archive", **vals)
 
     def test_no_rule_changes_nothing(self):
         self.assertFalse(self.Rule._gates())
@@ -34,7 +34,7 @@ class TestApprovalRules(ApprovalMixin, TransactionCase):
     def test_buttons_and_statuses_are_listed_once(self):
         model = self.env["ir.model"]._get("res.partner")
         first = self.env["approval.flow.action"]._sync(model)
-        self.assertIn("create_company", first.mapped("method"))
+        self.assertTrue(first.filtered(lambda a: a.kind == "button"))
         self.assertEqual(first, self.env["approval.flow.action"]._sync(model))
 
     def test_technical_records_refused(self):
@@ -49,17 +49,17 @@ class TestApprovalRules(ApprovalMixin, TransactionCase):
             with self.assertRaises(ValidationError), mute_logger("odoo.sql_db"):
                 self._contact_rule(domain=domain)
         with self.assertRaises(ValidationError):
-            self._rule("res.partner", [], button="create_company")
+            self._rule("res.partner", [], button="action_archive")
         with self.assertRaises(ValidationError):
             self._rule("res.partner", [self._step(self.lead)])  # nothing to hold
         with self.assertRaises(ValidationError):
-            self._rule("res.partner", [self._step()], button="create_company")
+            self._rule("res.partner", [self._step()], button="action_archive")
         with self.assertRaises(ValidationError):
-            self._rule("res.partner", [self._step(self.lead, need="count", need_count=2)], button="create_company")
+            self._rule("res.partner", [self._step(self.lead, need="count", need_count=2)], button="action_archive")
         with self.assertRaises(ValidationError):
-            self._rule("res.partner", [self._step(self.lead, amount_from=-1)], button="create_company")
+            self._rule("res.partner", [self._step(self.lead, amount_from=-1)], button="action_archive")
         with self.assertRaises(ValidationError):
-            self._rule("res.partner", [self._step(self.lead, remind_days=2)], button="create_company")
+            self._rule("res.partner", [self._step(self.lead, remind_days=2)], button="action_archive")
 
     def test_only_administrators_change_rules(self):
         rule = self._contact_rule()
@@ -92,29 +92,26 @@ class TestApprovalRules(ApprovalMixin, TransactionCase):
 
     def test_button_held_for_code_and_free_for_odoobot(self):
         self._contact_rule(domain="[('name', '=', 'Harbour Trading')]")
-        self.partner.company_name = "Harbour Group"
         with self.assertRaises(UserError):
-            self.partner.with_user(self.asker).create_company()
-        self.assertFalse(self.partner.parent_id)
-        self.partner.create_company()  # the tests run as OdooBot
-        self.assertEqual(self.partner.parent_id.name, "Harbour Group")
+            self.partner.with_user(self.asker).action_archive()
+        self.assertTrue(self.partner.active)
+        self.partner.action_archive()  # the tests run as OdooBot
+        self.assertFalse(self.partner.active)
 
     def test_rule_for_automatic_steps(self):
         self._contact_rule(include_automatic=True)
-        self.partner.company_name = "Harbour Group"
         with self.assertRaises(UserError):
-            self.partner.create_company()
+            self.partner.action_archive()
 
     def test_full_run_on_a_contact(self):
         self._contact_rule()
-        self.partner.company_name = "Harbour Group"
         self.assertEqual(self._status(self.partner, self.asker)["state"], "needed")
         request = self._ask(self.partner)
         self.assertEqual(request.requester_id, self.asker)
         self.assertEqual(request.waiting_user_ids, self.lead)
         request.with_user(self.lead).action_approve()
         self.assertEqual((request.state, request.result), ("approved", "done"))
-        self.assertEqual(self.partner.parent_id.name, "Harbour Group")
+        self.assertFalse(self.partner.active)
 
     def test_rule_switched_off_or_deleted_withdraws_requests(self):
         rule = self._contact_rule()

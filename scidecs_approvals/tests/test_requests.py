@@ -5,6 +5,7 @@ from odoo import fields
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import TransactionCase, tagged
 
+from ..models.compat import OWN_GROUPS_FIELD
 from .common import ApprovalMixin
 
 
@@ -16,10 +17,9 @@ class TestApprovalRequests(ApprovalMixin, TransactionCase):
     def setUpClass(cls):
         super().setUpClass()
         cls._set_up_approvals()
-        cls.partner.company_name = "Harbour Group"
 
     def _start(self, *steps, **vals):
-        self._rule("res.partner", list(steps), button="create_company", **vals)
+        self._rule("res.partner", list(steps), button="action_archive", **vals)
         return self._ask(self.partner)
 
     def _answer(self, request, user, kind, **vals):
@@ -53,7 +53,7 @@ class TestApprovalRequests(ApprovalMixin, TransactionCase):
                     "name": "x", "res_model": "res.partner", "res_id": self.partner.id, "requester_id": user.id, "state": "approved"})
 
     def test_own_request(self):
-        rule = self._rule("res.partner", [self._step(self.asker)], button="create_company")
+        rule = self._rule("res.partner", [self._step(self.asker)], button="action_archive")
         with self.assertRaises(UserError):
             self._ask(self.partner)
         rule.allow_self = True
@@ -84,7 +84,7 @@ class TestApprovalRequests(ApprovalMixin, TransactionCase):
         only_b = self._user("only_b", companies=self.company_b)
         field = "user_ids" if "user_ids" in group._fields else "users"
         group.write({field: [(4, self.lead.id), (4, only_b.id), (4, self.asker.id)]})
-        rule = self._rule("res.partner", [(0, 0, {"name": "Signers", "kind": "group", "group_id": group.id})], button="create_company")
+        rule = self._rule("res.partner", [(0, 0, {"name": "Signers", "kind": "group", "group_id": group.id})], button="action_archive")
         self.assertEqual(self._ask(self.partner).waiting_user_ids, self.lead)
         self.assertEqual(rule.step_ids.summary, group.display_name)
 
@@ -94,7 +94,7 @@ class TestApprovalRequests(ApprovalMixin, TransactionCase):
             self._answer(request, self.lead, "refuse", reason="  ")
         self._answer(request, self.lead, "refuse", reason="Too expensive")
         self.assertEqual((request.state, request.refuse_reason), ("refused", "Too expensive"))
-        self.assertFalse(self.partner.parent_id)
+        self.assertTrue(self.partner.active)
         self.assertFalse(request.activity_ids)
         band = self._status(self.partner, self.asker)
         self.assertEqual((band["state"], band["can_ask"], band["refused"]["reason"]), ("needed", True, "Too expensive"))
@@ -176,8 +176,7 @@ class TestApprovalRequests(ApprovalMixin, TransactionCase):
         self.assertEqual(request.state, "approved")
 
     def test_several_from_the_list(self):
-        self._rule("res.partner", [self._step(self.lead)], button="create_company")
-        self.other_partner.company_name = "Hill Group"
+        self._rule("res.partner", [self._step(self.lead)], button="action_archive")
         requests = self._ask(self.partner) | self._ask(self.other_partner)
         requests.with_user(self.lead).action_approve()
         self.assertEqual(set(requests.mapped("state")), {"approved"})
@@ -190,9 +189,10 @@ class TestApprovalRequests(ApprovalMixin, TransactionCase):
         self.assertEqual((band["request_id"], band["can_decide"], band["can_withdraw"]), (request.id, True, False))
 
     def test_reader_without_edit_rights_cannot_ask(self):
-        self._rule("res.partner", [self._step(self.lead)], button="create_company")
+        self._rule("res.partner", [self._step(self.lead)], button="action_archive")
         reader = self.env["res.users"].with_context(no_reset_password=True).create({
-            "name": "Reader", "login": "approval_reader", "company_id": self.company_a.id, "company_ids": [(6, 0, self.company_a.ids)]})
+            "name": "Reader", "login": "approval_reader", "email": "reader@example.com",
+            OWN_GROUPS_FIELD: [(6, 0, self.env.ref("base.group_user").ids)], "company_id": self.company_a.id, "company_ids": [(6, 0, self.company_a.ids)]})
         with self.assertRaises(AccessError):
             self._ask(self.partner, reader)
 

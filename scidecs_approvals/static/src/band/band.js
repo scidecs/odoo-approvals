@@ -69,6 +69,11 @@ export class ApprovalBand extends owl.Component {
         return button ? _t("%s needs approval", button) : _t("This document needs approval");
     }
 
+    get refusedText() {
+        const { by, reason } = this.data.refused;
+        return _t("Refused by %(name)s: %(reason)s", { name: by, reason });
+    }
+
     get changedText() {
         return _t("Changed since it was approved: %s", this.data.changed.join(", "));
     }

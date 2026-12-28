@@ -46,6 +46,7 @@ def make_gate(name, origin):
         if not clicked_button(self, name):
             raise UserError(Rule._refusal(held))
         # A person pressed the button: send what needs approval, go on with the rest.
+        check_access(self, "write")  # whoever asks will also finish the document
         requests = [Rule._ask_for(item) for item in held]
         rest = self - self.browse([item.doc.id for item in held])
         result = origin(rest, *args, **kwargs) if rest else None

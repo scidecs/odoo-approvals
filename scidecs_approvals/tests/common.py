@@ -14,6 +14,7 @@ class ApprovalMixin:
         env = cls.env
         cls.Rule, cls.Request = env["approval.flow.rule"], env["approval.flow.request"]
         cls.Rule.search([]).unlink()
+        cls.addClassCleanup(cls.Rule._unregister_hook)
         cls.company_a = env.company
         cls.company_b = env["res.company"].create({"name": "Approval B"})
         cls.asker = cls._user("asker")
@@ -45,6 +46,9 @@ class ApprovalMixin:
         else:
             field, value = name.split("=")
             found = actions.filtered(lambda a: a.kind == "status" and a.field_name == field and a.value == value)
+        if not found and kind == "button":  # on no screen, but any public method can be held
+            found = actions.create({"model_id": cls.env["ir.model"]._get(model).id, "kind": "button", "name": "Archive",
+                                    "method": name, "field_name": "", "value": ""})
         assert found, "%s %s not found on %s" % (kind, name, model)
         return found
 
@@ -62,6 +66,12 @@ class ApprovalMixin:
             "amount_field_id": Fields._get(model, amount).id if amount else False,
             "watch_field_ids": [Command.set([Fields._get(model, name).id for name in watch])],
             "currency_id": cls.company_a.currency_id.id, "step_ids": steps}, **vals))
+
+    def setUp(self):
+        super().setUp()
+        # Odoo checks after each test that the document classes are as they were
+        self.Rule._register_hook()
+        self.addCleanup(self.Rule._unregister_hook)
 
     def _pending(self, doc):
         return self.Request.search([("res_model", "=", doc._name), ("res_id", "=", doc.id), ("state", "=", "pending")])
