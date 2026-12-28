@@ -156,7 +156,13 @@ class ScidecsUsage(models.AbstractModel):
     @api.model
     def _stats(self):
         """Record counts for this app. Never names, amounts or other business data."""
-        return {}
+        count = lambda model, domain=(): self.env[model].sudo().search_count(list(domain))
+        return {
+            "rules": count("approval.flow.rule"), "steps": count("approval.flow.step"),
+            "document_types": len(self.env["approval.flow.rule"].sudo().search([]).model_id),
+            "requests": count("approval.flow.request"), "waiting": count("approval.flow.request", [("state", "=", "pending")]),
+            "absences": count("approval.flow.absence"),
+        }
 
     # ------------------------------------------------------------------ payload
     @api.model

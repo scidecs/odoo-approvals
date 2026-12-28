@@ -1,0 +1,252 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_approval_request_list" model="ir.ui.view">
+        <field name="name">approval.flow.request.list</field>
+        <field name="model">approval.flow.request</field>
+        <field name="arch" type="xml">
+            <list string="Requests" create="0" edit="0" delete="0" decoration-muted="state == 'cancelled'">
+                <header>
+                    <button name="action_approve" type="object" string="Approve" class="btn-primary"/>
+                </header>
+                <field name="name"/>
+                <field name="document_type"/>
+                <field name="partner_name" optional="show"/>
+                <field name="has_amount" column_invisible="1"/>
+                <field name="currency_id" column_invisible="1"/>
+                <field name="amount" widget="monetary" invisible="not has_amount"/>
+                <field name="requester_id" widget="many2one_avatar_user"/>
+                <field name="create_date" string="Asked on" widget="date"/>
+                <field name="waiting_user_ids" widget="many2many_avatar_user"/>
+                <field name="rule_name" optional="hide"/>
+                <field name="date_done" optional="hide"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+                <field name="state" widget="badge" decoration-warning="state == 'pending'" decoration-success="state == 'approved'"
+                       decoration-danger="state == 'refused'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_approval_request_kanban" model="ir.ui.view">
+        <field name="name">approval.flow.request.kanban</field>
+        <field name="model">approval.flow.request</field>
+        <field name="arch" type="xml">
+            <kanban create="0" edit="0" delete="0" sample="0">
+                <field name="has_amount"/>
+                <field name="currency_id"/>
+                <field name="can_decide"/>
+                <templates>
+                    <t t-name="card">
+                        <div class="d-flex justify-content-between">
+                            <field name="name" class="fw-bold"/>
+                            <field name="amount" widget="monetary" invisible="not has_amount"/>
+                        </div>
+                        <field name="partner_name" class="text-muted"/>
+                        <div class="d-flex justify-content-between align-items-center mt-2">
+                            <field name="requester_id"/>
+                            <field name="state" widget="badge" decoration-warning="state == 'pending'"
+                                   decoration-success="state == 'approved'" decoration-danger="state == 'refused'"/>
+                        </div>
+                        <div class="d-flex gap-2 mt-2" invisible="not can_decide">
+                            <button name="action_approve" type="object" string="Approve" class="btn btn-primary btn-sm"/>
+                            <button name="action_refuse" type="object" string="Refuse" class="btn btn-secondary btn-sm"/>
+                        </div>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+    <record id="view_approval_request_form" model="ir.ui.view">
+        <field name="name">approval.flow.request.form</field>
+        <field name="model">approval.flow.request</field>
+        <field name="arch" type="xml">
+            <form string="Request" create="0" edit="0" delete="0">
+                <header>
+                    <button name="action_approve" type="object" string="Approve" class="btn-primary" invisible="not can_decide"/>
+                    <button name="action_refuse" type="object" string="Refuse" invisible="not can_decide"/>
+                    <button name="action_hand_over" type="object" string="Hand Over" invisible="not can_hand_over"/>
+                    <button name="action_withdraw" type="object" string="Withdraw" invisible="not can_withdraw"
+                            confirm="Withdraw this request for approval?"/>
+                    <button name="action_open_document" type="object" string="Open Document"/>
+                    <field name="state" widget="statusbar" statusbar_visible="pending,approved"/>
+                </header>
+                <sheet>
+                    <field name="can_decide" invisible="1"/>
+                    <field name="can_withdraw" invisible="1"/>
+                    <field name="can_hand_over" invisible="1"/>
+                    <field name="has_amount" invisible="1"/>
+                    <field name="currency_id" invisible="1"/>
+                    <div class="oe_title">
+                        <span class="text-muted"><field name="document_type"/></span>
+                        <h1><field name="name"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="amount" widget="monetary" invisible="not has_amount"/>
+                            <field name="partner_name" invisible="not partner_name"/>
+                            <field name="rule_name"/>
+                            <field name="step_label"/>
+                        </group>
+                        <group>
+                            <field name="requester_id" widget="many2one_avatar_user"/>
+                            <field name="create_date" string="Asked on"/>
+                            <field name="waiting_user_ids" widget="many2many_tags" invisible="state != 'pending'"/>
+                            <field name="date_done" invisible="not date_done"/>
+                            <field name="result" invisible="not result"/>
+                            <field name="refuse_reason" invisible="not refuse_reason"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Steps" name="steps">
+                            <field name="step_ids">
+                                <list>
+                                    <field name="name"/>
+                                    <field name="approver_ids" widget="many2many_tags"/>
+                                    <field name="need"/>
+                                    <field name="need_count" invisible="need != 'count'"/>
+                                    <field name="asked_on" optional="show"/>
+                                    <field name="done_on" optional="show"/>
+                                    <field name="state" widget="badge" decoration-warning="state == 'asked'"
+                                           decoration-success="state == 'approved'" decoration-danger="state == 'refused'"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Answers" name="answers">
+                            <field name="decision_ids">
+                                <list>
+                                    <field name="date"/>
+                                    <field name="step_id"/>
+                                    <field name="user_id"/>
+                                    <field name="for_user_id"/>
+                                    <field name="decision" widget="badge" decoration-success="decision == 'approved'"
+                                           decoration-danger="decision == 'refused'"/>
+                                    <field name="reason"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_approval_request_search" model="ir.ui.view">
+        <field name="name">approval.flow.request.search</field>
+        <field name="model">approval.flow.request</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="partner_name"/>
+                <field name="requester_id"/>
+                <field name="document_type"/>
+                <filter name="waiting" string="Waiting" domain="[('state', '=', 'pending')]"/>
+                <filter name="approved" string="Approved" domain="[('state', '=', 'approved')]"/>
+                <filter name="refused" string="Refused" domain="[('state', '=', 'refused')]"/>
+                <filter name="unfinished" string="Approved, Not Finished" domain="[('result', 'in', ('todo', 'failed'))]"/>
+                <separator/>
+                <filter name="for_me" string="Waiting for Me" domain="[('waiting_user_ids', 'in', [uid]), ('state', '=', 'pending')]"/>
+                <filter name="mine" string="Asked by Me" domain="[('requester_id', '=', uid)]"/>
+                <separator/>
+                <filter name="asked" string="Asked on" date="create_date"/>
+                <filter name="by_type" string="Document Type" context="{'group_by': 'document_type'}"/>
+                <filter name="by_requester" string="Requested by" context="{'group_by': 'requester_id'}"/>
+                <filter name="by_state" string="Status" context="{'group_by': 'state'}"/>
+                <filter name="by_month" string="Month" context="{'group_by': 'create_date:month'}"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="view_approval_request_pivot" model="ir.ui.view">
+        <field name="name">approval.flow.request.pivot</field>
+        <field name="model">approval.flow.request</field>
+        <field name="arch" type="xml">
+            <pivot string="Approvals">
+                <field name="document_type" type="row"/>
+                <field name="state" type="col"/>
+                <field name="hours" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="view_approval_request_graph" model="ir.ui.view">
+        <field name="name">approval.flow.request.graph</field>
+        <field name="model">approval.flow.request</field>
+        <field name="arch" type="xml">
+            <graph string="Approvals" type="bar">
+                <field name="document_type"/>
+                <field name="hours" type="measure"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="action_approval_request_waiting" model="ir.actions.act_window">
+        <field name="name">To Approve</field>
+        <field name="res_model">approval.flow.request</field>
+        <field name="view_mode">list,kanban,form</field>
+        <field name="domain">[('waiting_user_ids', 'in', [uid]), ('state', '=', 'pending')]</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Nothing waits for you</p>
+            <p>Documents that need your approval appear here, and in your activities at the top of the screen.
+            An administrator chooses which documents need approval under Configuration, Quick Set-up.</p>
+        </field>
+    </record>
+
+    <record id="action_approval_request_mine" model="ir.actions.act_window">
+        <field name="name">My Requests</field>
+        <field name="res_model">approval.flow.request</field>
+        <field name="view_mode">list,kanban,form</field>
+        <field name="domain">[('requester_id', '=', uid)]</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">You have not asked for an approval yet</p>
+            <p>Press the normal button on a document, such as Confirm. If it needs approval, the request is sent for you.</p>
+        </field>
+    </record>
+
+    <record id="action_approval_request_all" model="ir.actions.act_window">
+        <field name="name">All Requests</field>
+        <field name="res_model">approval.flow.request</field>
+        <field name="view_mode">list,kanban,form,pivot,graph</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No requests yet</p>
+            <p>Every request you asked for or were asked about stays here, with its answers. Administrators see all of them.</p>
+        </field>
+    </record>
+
+    <record id="action_approval_report" model="ir.actions.act_window">
+        <field name="name">Waiting Time</field>
+        <field name="res_model">approval.flow.request</field>
+        <field name="view_mode">pivot,graph,list,form</field>
+        <field name="domain">[('state', 'in', ('approved', 'refused'))]</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No decided requests yet</p>
+            <p>See how long approvals take, by document type, person or month.</p>
+        </field>
+    </record>
+
+    <record id="view_approval_answer_form" model="ir.ui.view">
+        <field name="name">approval.flow.answer.form</field>
+        <field name="model">approval.flow.answer</field>
+        <field name="arch" type="xml">
+            <form>
+                <field name="request_id" invisible="1"/>
+                <field name="kind" invisible="1"/>
+                <field name="undecided_user_ids" invisible="1"/>
+                <group>
+                    <field name="from_user_id" invisible="kind != 'hand_over'" required="kind == 'hand_over'"
+                           options="{'no_create': True, 'no_open': True}"/>
+                    <field name="user_id" invisible="kind != 'hand_over'" required="kind == 'hand_over'"
+                           options="{'no_create': True, 'no_open': True}"/>
+                    <field name="reason" required="kind == 'refuse'" placeholder="Why, and what should change?" invisible="kind != 'refuse'"/>
+                    <field name="reason" string="Note" invisible="kind != 'hand_over'"/>
+                </group>
+                <footer>
+                    <button name="action_confirm" type="object" string="Refuse" class="btn-primary" invisible="kind != 'refuse'"/>
+                    <button name="action_confirm" type="object" string="Hand Over" class="btn-primary" invisible="kind != 'hand_over'"/>
+                    <button string="Cancel" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

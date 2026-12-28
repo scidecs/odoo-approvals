@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="group_approval_manager" model="res.groups">
+        <field name="name">Approvals: Administrator</field>
+        <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
+        <field name="comment">Sets the rules, sees every request, and can hand a request over when someone has left. Can't approve in place of others.</field>
+    </record>
+    <function model="res.groups" name="_approval_group_heading"/>
+</odoo>
