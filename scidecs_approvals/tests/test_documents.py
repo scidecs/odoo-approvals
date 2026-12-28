@@ -74,18 +74,18 @@ class TestApprovalDocuments(ApprovalMixin, TransactionCase):
     def test_status_held_for_direct_writes(self):
         self._sale_rule()
         order = self._order()
-        with self.assertRaises(UserError):
+        with self.assertRaisesRegex(UserError, "needs approval first"):
             order.write({"state": "sale"})
         self.assertEqual(order.state, "draft")
-        with self.assertRaises(UserError):
+        with self.assertRaisesRegex(UserError, "needs approval first"):
             order.sudo().write({"state": "sale"})  # still the same person
-        with self.assertRaises(UserError):
+        with self.assertRaisesRegex(UserError, "needs approval first"):
             self._order(state="sale")
 
     def test_amount_raised_in_the_same_call(self):
         self._sale_rule([self._step(self.lead, amount_from=1000)])
         order = self._order(10)
-        with self.assertRaises(UserError):
+        with self.assertRaisesRegex(UserError, "needs approval first"):
             order.write({"state": "sale", "order_line": [Command.update(order.order_line.id, {"price_unit": 9000})]})
 
     def test_change_after_approval_asks_again(self):
@@ -203,7 +203,7 @@ class TestApprovalDocuments(ApprovalMixin, TransactionCase):
     def test_condition_met_in_the_same_call(self):
         self._sale_rule(domain="[('partner_id', '=', %s)]" % self.partner.id)
         order = self._order(partner_id=self.other_partner.id)
-        with self.assertRaises(UserError):
+        with self.assertRaisesRegex(UserError, "needs approval first"):
             order.write({"state": "sale", "partner_id": self.partner.id})
 
     def test_other_description_asks_again(self):

@@ -386,7 +386,7 @@ class ApprovalFlowRule(models.Model):
                 passed = [rule.id for rule in rules if any(status._reached(doc) for status in rule.status_ids)]
                 holding = [rule_id for rule_id in rule_ids if rule_id not in passed]
                 item = self._pick(rules, doc)
-                before = item.rule if item and item.rule.id in holding else self.browse()
+                before = item.rule if item and item.rule.id in holding else rules.browse()  # with full rights, like the others
                 if before and item.steps and not before._approved(doc):
                     held.append(item)
                 moving.append((doc, rules, holding, before))
