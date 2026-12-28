@@ -150,6 +150,20 @@ class TestApprovalRequests(ApprovalMixin, TransactionCase):
         with self.assertRaises(AccessError):  # not for somebody else
             self.env["approval.flow.absence"].with_user(self.outsider).create({"user_id": self.lead.id, "stand_in_id": self.outsider.id})
 
+    def test_nobody_makes_themselves_a_stand_in(self):
+        Absence = self.env["approval.flow.absence"]
+        mine = Absence.with_user(self.outsider).create({"stand_in_id": self.chief.id})
+        request = self._start(self._step(self.lead))
+        with self.assertRaises(AccessError):
+            mine.write({"user_id": self.lead.id, "stand_in_id": self.outsider.id})
+        self.assertEqual(request.waiting_user_ids, self.lead)
+        with self.assertRaises(AccessError):  # an administrator may enter an absence, but not for their own benefit
+            Absence.with_user(self.manager).create({"user_id": self.lead.id, "stand_in_id": self.manager.id})
+        Absence.with_user(self.manager).create({"user_id": self.lead.id, "stand_in_id": self.boss.id})
+        self.assertEqual(request.waiting_user_ids, self.lead | self.boss)
+        with self.assertRaises(AccessError):
+            self._answer(request, self.manager, "hand_over", from_user_id=self.lead.id, user_id=self.manager.id)
+
     def test_requester_is_never_a_stand_in(self):
         self.env["approval.flow.absence"].create({"user_id": self.lead.id, "stand_in_id": self.asker.id})
         request = self._start(self._step(self.lead))

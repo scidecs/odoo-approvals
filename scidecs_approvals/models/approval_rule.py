@@ -2,23 +2,30 @@
 """Rules, their steps, and the check that holds a document until it is approved."""
 import ast
 import collections
+import contextvars
 import functools
+import hashlib
 import json
 import logging
 
 from odoo import SUPERUSER_ID, api, fields, models, tools
 from odoo.exceptions import UserError, ValidationError
 
-from .compat import USER_GROUPS_FIELD, check_access, clicked_button, ormcache, registry_changed
+from .compat import USER_GROUPS_FIELD, check_access, clicked_button, ormcache, person_in_request, registry_changed
 
 _logger = logging.getLogger(__name__)
 
 # Records Odoo itself runs on. Holding them could lock everybody out.
 TECHNICAL = ("ir.", "approval.flow.", "mail.", "bus.", "base.", "base_import.", "res.users", "res.groups", "res.config",
              "res.lang", "res.company", "digest.", "iap.", "web_", "web.", "discuss.", "auth_", "scidecs.")
-LINE_TYPES = ("float", "monetary", "integer", "many2one", "boolean", "selection")
+LINE_TYPES = ("float", "monetary", "integer", "many2one", "boolean", "selection", "char", "text")
+CANCELLED = ("cancel", "canceled", "cancelled")
 # A change to one of these writes the gates again and tells the other workers
 STRUCTURE = {"active", "sequence", "model_id", "button_id", "status_ids"}
+
+# Documents whose button was let through and is running now. Odoo may adjust them on the way, for example a
+# discount line or an untrusted bank account, before it writes the status. Only this file can fill it.
+_running = contextvars.ContextVar("scidecs_approvals_running", default=frozenset())
 
 Held = collections.namedtuple("Held", "doc rule steps")
 
@@ -40,13 +47,21 @@ def make_gate(name, origin):
     @functools.wraps(origin)
     def gate(self, *args, **kwargs):
         Rule = self.env["approval.flow.rule"]
-        held = Rule._held_at_button(self, name)
+        held, passed = Rule._at_button(self, name)
+        token = _running.set(_running.get() | {(self._name, res_id) for res_id in passed})
+        try:
+            return press(self, held, *args, **kwargs)
+        finally:
+            _running.reset(token)
+
+    def press(self, held, *args, **kwargs):
+        Rule = self.env["approval.flow.rule"]
         if not held:
             return origin(self, *args, **kwargs)
+        check_access(self, "write")  # before anything about the document is told; whoever asks will also finish it
         if not clicked_button(self, name):
             raise UserError(Rule._refusal(held))
         # A person pressed the button: send what needs approval, go on with the rest.
-        check_access(self, "write")  # whoever asks will also finish the document
         requests = [Rule._ask_for(item) for item in held]
         rest = self - self.browse([item.doc.id for item in held])
         result = origin(rest, *args, **kwargs) if rest else None
@@ -238,7 +253,7 @@ class ApprovalFlowRule(models.Model):
     # ------------------------------------------------------------------ does a document need approval?
     def _in_force(self):
         """Rules that hold for whoever is acting now."""
-        automatic = self.env.uid == SUPERUSER_ID or not self.env.user._is_internal()
+        automatic = (self.env.uid == SUPERUSER_ID or not self.env.user._is_internal()) and not person_in_request()
         return self.filtered("include_automatic") if automatic else self
 
     def _company_of(self, doc):
@@ -283,10 +298,20 @@ class ApprovalFlowRule(models.Model):
         return None
 
     def _snapshot(self, doc):
-        """What was approved, as text that can be compared later."""
+        """What was approved, as text that can be compared later, read the same way whoever is acting."""
         self.ensure_one()
+        doc = doc.with_company(self._company_of(doc)).with_context(lang="en_US", bin_size=False)
         watched = (self.amount_field_id | self.watch_field_ids).sorted("name")
-        return json.dumps({field.name: self._plain(doc, field.name) for field in watched if field.name in doc._fields}, sort_keys=True)
+        values = {field.name: self._plain(doc, field.name) for field in watched if field.name in doc._fields}
+        values["#cancelled"] = self._is_cancelled(doc)
+        if self.amount_field_id:
+            values["#currency"] = self._doc_amount(doc)[1].id
+        return json.dumps(values, sort_keys=True)
+
+    def _is_cancelled(self, doc):
+        """Not for a rule that holds the cancelling itself."""
+        self.ensure_one()
+        return "state" in doc._fields and doc.state in CANCELLED and not any(s.value in CANCELLED for s in self.status_ids)
 
     @api.model
     def _plain(self, record, name):
@@ -302,14 +327,15 @@ class ApprovalFlowRule(models.Model):
                      and n not in ("sequence", field.inverse_name, "write_uid", "create_uid")]
             return [[line.id] + [self._plain(line, n) for n in sorted(inner)] for line in value.sorted("id")]
         if field.type == "binary":
-            return len(value or b"")
+            return hashlib.sha256(value if isinstance(value, bytes) else str(value or "").encode()).hexdigest()
         return str(value or "")
 
     def _changes(self, doc, snapshot):
         """Labels of the watched fields that differ from ``snapshot``."""
         self.ensure_one()
         before, now = json.loads(snapshot or "{}"), json.loads(self._snapshot(doc))
-        return [doc._fields[name]._description_string(self.env) for name in now
+        special = {"#cancelled": self.env._("Cancelled"), "#currency": self.env._("Currency")}
+        return [special.get(name) or doc._fields[name]._description_string(self.env) for name in now
                 if name in before and before[name] != now[name]]
 
     def _approved(self, doc):
@@ -321,47 +347,64 @@ class ApprovalFlowRule(models.Model):
         return last if last and not self._changes(doc, last.snapshot) else last.browse()
 
     @api.model
-    def _held(self, docs, rule_ids):
-        """The documents that may not go on yet."""
-        rules = self.sudo().browse(rule_ids)._in_force()
-        held = []
+    def _held(self, docs, gate, rule_ids):
+        """The documents that may not go on yet, and the ids of those that may. ``rule_ids`` hold this button or status; the first rule that
+        fits a document is the only one that counts for it, also when it holds something else."""
+        rules = self.sudo().browse(gate["rules"])._in_force()
+        held, passed = [], []
         for doc in docs.sudo() if rules else ():
             item = self._pick(rules, doc) if doc.id else None
-            if item and item.steps and not item.rule._approved(doc):
+            if not item or item.rule.id not in rule_ids:
+                continue
+            if item.steps and not item.rule._approved(doc):
                 held.append(item)
-        return held
+            else:
+                passed.append(doc.id)
+        return held, passed
 
     @api.model
-    def _held_at_button(self, docs, method):
+    def _at_button(self, docs, method):
         gate = self._gate(docs._name)
         rule_ids = gate and gate["buttons"].get(method)
-        return self._held(docs, rule_ids) if rule_ids else []
+        return self._held(docs, gate, rule_ids) if rule_ids else ([], [])
 
     # ------------------------------------------------------------------ status changes
     @api.model
     def _check_before_write(self, docs, vals, gate):
         """Stop ``docs`` that would reach a held status unapproved. Returns the ones to look at again afterwards."""
-        moving = []
+        moving, held = [], []
+        rules = self.sudo().browse(gate["rules"])._in_force()
         for name, values in gate["statuses"].items():
-            if name not in vals:
+            if name not in vals or not rules:
                 continue
             value = vals[name]
             rule_ids = values.get(str(value.id if isinstance(value, models.BaseModel) else value))
-            rules = self.sudo().browse(rule_ids or ())._in_force()
-            for doc in docs.sudo() if rules else ():
-                item = self._pick(rules, doc)
-                # From one held status to the next, such as Paid after In Process, nothing new is decided.
-                if not item or any(status._reached(doc) for status in item.rule.status_ids):
+            for doc in docs.sudo() if rule_ids else ():
+                if (doc._name, doc.id) in _running.get():
                     continue
-                moving.append(item)
-        held = [item for item in moving if item.steps and not item.rule._approved(item.doc)]
+                # From one held status to the next, such as Paid after In Process, nothing new is decided.
+                passed = [rule.id for rule in rules if any(status._reached(doc) for status in rule.status_ids)]
+                holding = [rule_id for rule_id in rule_ids if rule_id not in passed]
+                item = self._pick(rules, doc)
+                before = item.rule if item and item.rule.id in holding else self.browse()
+                if before and item.steps and not before._approved(doc):
+                    held.append(item)
+                moving.append((doc, rules, holding, before))
         if held:
+            check_access(docs, "write")  # before anything about the document is told
             raise UserError(self._refusal(held))
         return moving
 
     @api.model
     def _check_after_write(self, moving):
-        held = [item for item in moving if item.rule._steps_for(item.doc) and not item.rule._approved(item.doc)]
+        """The rule that held before the change, and the one that fits what was saved, must both be satisfied."""
+        held = []
+        for doc, rules, holding, before in moving:
+            now = self._pick(rules, doc)
+            for rule in before | (now.rule if now and now.rule.id in holding else before):
+                steps = rule._steps_for(doc)
+                if steps and not rule._approved(doc):
+                    held.append(Held(doc, rule, steps))
         if held:
             raise UserError(self._refusal(held))
 
@@ -373,7 +416,7 @@ class ApprovalFlowRule(models.Model):
                 value = doc[name]
                 rule_ids = values.get(str(value.id if isinstance(value, models.BaseModel) else value))
                 if rule_ids:
-                    held += self._held(doc, rule_ids)
+                    held += self._held(doc, gate, rule_ids)[0]
         if held:
             raise UserError(self._refusal(held) + "\n" + self.env._("Save it in an earlier status first."))
 
@@ -440,7 +483,7 @@ class ApprovalFlowRule(models.Model):
             return last._band()
         item = self._pick(self.sudo().browse(self._gate(model_name)["rules"]), doc)
         passed = item and any(status._reached(doc) for status in item.rule.status_ids)
-        closed = "state" in doc._fields and doc.state in ("cancel", "cancelled", "done")
+        closed = "state" in doc._fields and doc.state in CANCELLED + ("done",)
         if last.state == "approved" and (passed or closed or last.rule_id == item.rule if item else True):
             changed = last.rule_id._changes(doc, last.snapshot) if last.rule_id and not passed and not closed else []
             if not changed:
@@ -469,7 +512,7 @@ class ApprovalFlowRule(models.Model):
             raise UserError(self.env._("Only employees can ask for approval."))
         check_access(doc, "write")  # whoever asks will also finish the document
         item = self._pick(self.sudo().browse(self._gate(model_name)["rules"]), doc.sudo())
-        if (not item or not item.steps or item.rule._approved(item.doc)
+        if (not item or not item.steps or item.rule._approved(item.doc) or item.rule._is_cancelled(item.doc)
                 or any(status._reached(item.doc) for status in item.rule.status_ids)):
             raise UserError(self.env._("This document needs no approval."))
         return self._sent_notice([self._ask_for(item)])

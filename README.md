@@ -32,7 +32,7 @@ Nothing changes for anyone until there is a rule. The user *Administrator* gets 
 | The button on the form or in a list | Yes, and the request is sent |
 | API calls, imports, wizards and code run by an employee | Yes, with an error that says what to do |
 | Writing the status directly | Yes, if the rule lists that status |
-| Scheduled jobs, online payment and signature by a customer | Only with *Also Hold Automatic and Customer Steps* |
+| Scheduled jobs, and online payment or signature by a customer who is not signed in as an employee | Only with *Also Hold Automatic and Customer Steps* |
 | SQL on the database | No |
 
 Some statuses are worked out by Odoo itself, such as *Done* on a transfer. They can be held at the button only.
@@ -42,7 +42,7 @@ Some statuses are worked out by Odoo itself, such as *Done* on a transfer. They 
 | | Employee | Approvals: Administrator |
 |---|---|---|
 | Ask for approval on a document they may edit | yes | yes |
-| Approve or refuse | when asked, or as a stand-in | the same: administrators can't approve in place of others |
+| Approve or refuse | when asked, or as a stand-in | the same: administrators can't take over somebody's part themselves |
 | See requests | their own, and those they were asked about | all, in their companies |
 | Hand a request over | their own part | anyone's, for example when someone has left |
 | Withdraw | what they asked for | any |
@@ -60,6 +60,8 @@ unless the rule allows it, also not as a stand-in.
 - If several rules fit one document, only the first in the list counts.
 - A condition on the status itself, such as *Status is Quotation*, can open a way round the rule. Use other fields.
 - Approvers get Odoo's normal activity and its email. There is no approval by replying to an email.
+- An employee who opens the customer link of a quotation in a private window looks like the customer to Odoo.
+  Switch on *Also Hold Automatic and Customer Steps* if quotations can be signed online.
 - Every person in a group step gets an activity. Use a small group.
 
 ## Development

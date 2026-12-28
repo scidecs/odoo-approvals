@@ -1,5 +1,8 @@
 # -*- coding: utf-8 -*-
 """The same calls a browser or an API client sends."""
+from types import SimpleNamespace
+from unittest.mock import patch
+
 from odoo.tests import HttpCase, tagged
 from odoo.tools import mute_logger
 
@@ -47,6 +50,15 @@ class TestApprovalHttp(ApprovalMixin, HttpCase):
         _result, error = self._rpc("res.partner", "action_archive", [self.partner.ids])
         self.assertIn("needs approval", error)
         self.assertFalse(self._pending(self.partner))
+
+    def test_code_run_as_odoobot_for_an_employee(self):
+        """Signing one's own quotation on the customer page runs as OdooBot: it is still that employee."""
+        rules = self.Rule.search([])
+        self.assertFalse(rules.with_user(self.env.ref("base.user_root"))._in_force())
+        for user, held in ((self.asker, True), (self.env["res.users"], False)):
+            env = self.env(user=user.id or self.env.ref("base.public_user").id)
+            with patch("odoo.addons.scidecs_approvals.models.compat.request", SimpleNamespace(env=env)):
+                self.assertEqual(bool(rules.with_user(self.env.ref("base.user_root"))._in_force()), held)
 
     @mute_logger("odoo.http")
     def test_private_methods_and_bad_values(self):

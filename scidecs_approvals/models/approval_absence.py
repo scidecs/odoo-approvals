@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 from odoo import api, fields, models
-from odoo.exceptions import ValidationError
+from odoo.exceptions import AccessError, ValidationError
 
 
 class ApprovalFlowAbsence(models.Model):
@@ -32,6 +32,15 @@ class ApprovalFlowAbsence(models.Model):
             if absence.stand_in_id.share:
                 raise ValidationError(self.env._("The stand-in must be an employee with an Odoo login."))
 
+    def _check_own(self):
+        """People choose their own stand-in. Odoo checks the owner before a change, so look again after it."""
+        if self.env.su:
+            return
+        manager = self.env.user.has_group("scidecs_approvals.group_approval_manager")
+        for absence in self:
+            if absence.user_id != self.env.user and (not manager or absence.stand_in_id == self.env.user):
+                raise AccessError(self.env._("You can't make yourself the stand-in of someone else."))
+
     @api.model
     def _stand_ins(self, user):
         """Stand-ins of ``user`` today, in that person's time zone. A stand-in's own stand-in is not asked."""
@@ -45,12 +54,14 @@ class ApprovalFlowAbsence(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         absences = super().create(vals_list)
+        absences._check_own()
         absences._refresh_requests(absences.user_id)
         return absences
 
     def write(self, vals):
         users = self.user_id
         result = super().write(vals)
+        self._check_own()
         self._refresh_requests(users | self.user_id)
         return result
 

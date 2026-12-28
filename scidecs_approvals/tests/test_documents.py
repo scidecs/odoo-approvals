@@ -1,12 +1,13 @@
 # -*- coding: utf-8 -*-
 import unittest
+from unittest.mock import patch
 
 from odoo import fields
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
 from odoo.fields import Command
 from odoo.tests import TransactionCase, tagged
 
-from ..models.compat import ODOO_MAJOR
+from ..models.compat import ODOO_MAJOR, OWN_GROUPS_FIELD
 from .common import ApprovalMixin
 
 
@@ -140,9 +141,85 @@ class TestApprovalDocuments(ApprovalMixin, TransactionCase):
         self._sale_rule()
         order = self._order(100)
         request = self._ask(order)
-        order.sudo().with_user(self.env.ref("base.user_root")).write({"state": "cancel"})
+        self.asker.write({OWN_GROUPS_FIELD: [Command.set(self.env.ref("base.group_user").ids)]})  # lost the right to sell
         request.with_user(self.lead).action_approve()
-        self.assertEqual((request.state, request.result, order.state), ("approved", "failed", "cancel"))
+        self.assertEqual((request.state, request.result, order.sudo().state), ("approved", "failed", "draft"))
+
+    def test_odoo_adjusts_the_document_while_confirming(self):
+        self._sale_rule()
+        order, cls = self._order(100), self.env.registry["sale.order"]
+        request, origin = self._ask(order), cls._prepare_confirmation_values
+
+        def with_discount(records):
+            records.order_line.price_unit = 95
+            return origin(records)
+        with patch.object(cls, "_prepare_confirmation_values", with_discount):
+            request.with_user(self.lead).action_approve()
+        self.assertEqual((request.result, order.state, order.amount_total), ("done", "sale", 95))
+        # Only while that button runs
+        order.sudo().with_user(self.env.ref("base.user_root")).write({"state": "draft"})
+        with self.assertRaises(UserError):
+            order.write({"state": "sale"})
+
+    def test_cancelled_while_waiting(self):
+        self._sale_rule()
+        order = self._order(100)
+        request = self._ask(order)
+        order.sudo().write({"state": "cancel"})
+        request.with_user(self.lead).action_approve()
+        self.assertEqual((request.state, order.state), ("cancelled", "cancel"))
+        self.assertFalse(self._pending(order))
+        with self.assertRaises(UserError):
+            self._ask(order)
+
+    def test_approval_to_cancel(self):
+        """A rule can also hold the cancelling itself."""
+        self._rule("sale.order", [self._step(self.lead)], statuses=("state=cancel",))
+        order = self._order(100)
+        with self.assertRaises(UserError):
+            order.write({"state": "cancel"})
+        self._ask(order).with_user(self.lead).action_approve()
+        self.assertEqual(order.state, "cancel")
+
+    def test_other_currency_after_asking(self):
+        currency = self.env["res.currency"].with_context(active_test=False).search([("id", "!=", self.company_a.currency_id.id)], limit=1)
+        currency.active = True
+        self._rule("account.payment", [self._step(self.lead)], button="action_post", amount="amount")
+        payment = self.env["account.payment"].with_user(self.asker).create({
+            "payment_type": "outbound", "partner_type": "supplier", "partner_id": self.partner.id, "amount": 70})
+        request = self._ask(payment)
+        payment.currency_id = currency
+        request.with_user(self.lead).action_approve()
+        self.assertEqual((request.state, payment.state), ("cancelled", "draft"))
+        self.assertEqual(self._pending(payment).currency_id, currency)
+
+    def test_two_rules_never_block_each_other(self):
+        self._rule("sale.order", [self._step(self.lead)], button="action_confirm", sequence=1)
+        self._sale_rule([self._step(self.boss)], sequence=2)
+        order = self._order(100)
+        self._ask(order).with_user(self.lead).action_approve()
+        self.assertEqual(order.state, "sale")
+
+    def test_condition_met_in_the_same_call(self):
+        self._sale_rule(domain="[('partner_id', '=', %s)]" % self.partner.id)
+        order = self._order(partner_id=self.other_partner.id)
+        with self.assertRaises(UserError):
+            order.write({"state": "sale", "partner_id": self.partner.id})
+
+    def test_other_description_asks_again(self):
+        self._sale_rule(auto_run=False)
+        order = self._order(100)
+        self._ask(order).with_user(self.lead).action_approve()
+        order.order_line.name = "Something else"
+        with self.assertRaises(UserError):
+            order.action_confirm()
+
+    def test_refusal_tells_nothing_without_access(self):
+        self._sale_rule()
+        order = self._order(100)
+        for call in (lambda doc: doc.action_confirm(), lambda doc: doc.write({"state": "sale"})):
+            with self.assertRaises(AccessError):
+                call(order.with_user(self.outsider))
 
     def test_first_rule_that_fits_counts(self):
         self._sale_rule([self._step(self.lead)], sequence=1, domain="[('partner_id.name', '=', 'Hill Trading')]")

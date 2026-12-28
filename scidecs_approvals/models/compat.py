@@ -67,6 +67,12 @@ def check_access(records, operation):
         records.check_access_rule(operation)
 
 
+def person_in_request():
+    """Is an employee signed in on the web request being handled, whoever Odoo runs the code as?"""
+    env = getattr(request, "env", None) if request else None
+    return bool(env is not None and env.uid and env.user._is_internal())
+
+
 def clicked_button(records, method):
     """Is this the very call a person made by pressing the button ``method`` on ``records``?"""
     if not request or not records:

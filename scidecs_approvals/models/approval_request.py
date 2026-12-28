@@ -9,7 +9,7 @@ import logging
 import psycopg2
 
 from odoo import api, fields, models
-from odoo.exceptions import AccessError, UserError
+from odoo.exceptions import AccessError, RedirectWarning, UserError
 
 from .compat import AVERAGE, check_access
 
@@ -205,6 +205,9 @@ class ApprovalFlowRequest(models.Model):
             return self.env._("The document no longer exists.")
         if decision == "approved":
             changed = request.rule_id._changes(doc, request.snapshot)
+            if changed and request.rule_id._is_cancelled(doc):
+                request._cancel(self.env._("The document was cancelled."))
+                return self.env._("%s was cancelled in the meantime, so there is nothing to approve.", request.name)
             if changed:
                 return request._send_again(doc, changed)
         now = fields.Datetime.now()
@@ -282,7 +285,7 @@ class ApprovalFlowRequest(models.Model):
                 self.env.flush_all()
         except psycopg2.OperationalError:
             raise  # Odoo tries the whole request again
-        except UserError as err:
+        except (UserError, RedirectWarning) as err:
             problem = str(err.args[0]) if err.args else str(err)
         except Exception as err:  # another app's button must not undo the approval
             _logger.warning("Document Approvals could not finish %s %s: %s", self.res_model, self.res_id, err, exc_info=True)
@@ -352,6 +355,8 @@ class ApprovalFlowRequest(models.Model):
             raise UserError(self.env._("%s is not waiting for this person.", request.name))
         if from_user != user and not user.has_group("scidecs_approvals.group_approval_manager"):
             raise AccessError(self.env._("You can hand over only your own requests."))
+        if from_user != user and to_user == user:
+            raise AccessError(self.env._("You can't take over a request yourself. Hand it to someone else."))
         if to_user in step.approver_ids:
             raise UserError(self.env._("%s is already asked in this step.", to_user.name))
         if (to_user.share or not to_user.active or request.company_id and request.company_id not in to_user.sudo().company_ids
