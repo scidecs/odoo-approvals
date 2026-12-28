@@ -1,0 +1,2 @@
+id,name,model_id,group_id/id,operation,domain
+access_approval_flow_usage_settings,approval.flow.usage.settings,approval.flow.usage.settings,base.group_system,crud,
