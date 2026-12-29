@@ -1,0 +1,18 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_approval_flow_usage_settings,approval.flow.usage.settings,model_approval_flow_usage_settings,base.group_system,1,1,1,1
+access_approval_flow_rule_manager,approval.flow.rule manager,model_approval_flow_rule,scidecs_approvals.group_approval_manager,1,1,1,1
+access_approval_flow_step_manager,approval.flow.step manager,model_approval_flow_step,scidecs_approvals.group_approval_manager,1,1,1,1
+access_approval_flow_action_manager,approval.flow.action manager,model_approval_flow_action,scidecs_approvals.group_approval_manager,1,1,1,1
+access_approval_flow_setup_manager,approval.flow.setup manager,model_approval_flow_setup,scidecs_approvals.group_approval_manager,1,1,1,1
+access_approval_flow_setup_line_manager,approval.flow.setup.line manager,model_approval_flow_setup_line,scidecs_approvals.group_approval_manager,1,1,1,1
+access_approval_flow_request_user,approval.flow.request user,model_approval_flow_request,base.group_user,1,0,0,0
+access_approval_flow_request_step_user,approval.flow.request.step user,model_approval_flow_request_step,base.group_user,1,0,0,0
+access_approval_flow_decision_user,approval.flow.decision user,model_approval_flow_decision,base.group_user,1,0,0,0
+access_approval_flow_answer_user,approval.flow.answer user,model_approval_flow_answer,base.group_user,1,1,1,0
+access_approval_flow_request_manager,approval.flow.request manager,model_approval_flow_request,scidecs_approvals.group_approval_manager,1,0,0,0
+access_approval_flow_request_step_manager,approval.flow.request.step manager,model_approval_flow_request_step,scidecs_approvals.group_approval_manager,1,0,0,0
+access_approval_flow_decision_manager,approval.flow.decision manager,model_approval_flow_decision,scidecs_approvals.group_approval_manager,1,0,0,0
+access_approval_flow_absence_user,approval.flow.absence user,model_approval_flow_absence,base.group_user,1,1,1,1
+access_approval_flow_absence_manager,approval.flow.absence manager,model_approval_flow_absence,scidecs_approvals.group_approval_manager,1,1,1,1
+access_ir_model_approval_manager,ir.model approvals manager,base.model_ir_model,scidecs_approvals.group_approval_manager,1,0,0,0
+access_ir_model_fields_approval_manager,ir.model.fields approvals manager,base.model_ir_model_fields,scidecs_approvals.group_approval_manager,1,0,0,0
