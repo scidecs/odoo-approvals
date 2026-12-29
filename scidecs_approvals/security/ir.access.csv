@@ -1,0 +1,23 @@
+id,name,model_id,group_id/id,operation,domain
+access_approval_flow_usage_settings,approval.flow.usage.settings,approval.flow.usage.settings,base.group_system,crud,
+access_approval_flow_rule_manager,approval.flow.rule manager,approval.flow.rule,scidecs_approvals.group_approval_manager,crud,
+access_approval_flow_step_manager,approval.flow.step manager,approval.flow.step,scidecs_approvals.group_approval_manager,crud,
+access_approval_flow_action_manager,approval.flow.action manager,approval.flow.action,scidecs_approvals.group_approval_manager,crud,
+access_approval_flow_setup_manager,approval.flow.setup manager,approval.flow.setup,scidecs_approvals.group_approval_manager,crud,
+access_approval_flow_setup_line_manager,approval.flow.setup.line manager,approval.flow.setup.line,scidecs_approvals.group_approval_manager,crud,
+access_approval_flow_request_user,approval.flow.request user,approval.flow.request,base.group_user,r,"[('participant_ids', 'in', [user.id])]"
+access_approval_flow_request_step_user,approval.flow.request.step user,approval.flow.request.step,base.group_user,r,"[('request_id.participant_ids', 'in', [user.id])]"
+access_approval_flow_decision_user,approval.flow.decision user,approval.flow.decision,base.group_user,r,"[('request_id.participant_ids', 'in', [user.id])]"
+access_approval_flow_answer_user,approval.flow.answer user,approval.flow.answer,base.group_user,cru,
+access_approval_flow_request_manager,approval.flow.request manager,approval.flow.request,scidecs_approvals.group_approval_manager,r,
+access_approval_flow_request_step_manager,approval.flow.request.step manager,approval.flow.request.step,scidecs_approvals.group_approval_manager,r,
+access_approval_flow_decision_manager,approval.flow.decision manager,approval.flow.decision,scidecs_approvals.group_approval_manager,r,
+access_approval_flow_absence_user,approval.flow.absence user,approval.flow.absence,base.group_user,crud,"[('user_id', '=', user.id)]"
+access_approval_flow_absence_manager,approval.flow.absence manager,approval.flow.absence,scidecs_approvals.group_approval_manager,crud,
+rule_approval_flow_request_company,approval.flow.request company,approval.flow.request,,crud,"['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]"
+rule_approval_flow_request_step_company,approval.flow.request.step company,approval.flow.request.step,,crud,"['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]"
+rule_approval_flow_rule_company,approval.flow.rule company,approval.flow.rule,,crud,"['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]"
+rule_approval_flow_decision_company,approval.flow.decision company,approval.flow.decision,,crud,"['|', ('request_id.company_id', '=', False), ('request_id.company_id', 'in', company_ids)]"
+rule_approval_flow_step_company,approval.flow.step company,approval.flow.step,,crud,"['|', ('rule_id.company_id', '=', False), ('rule_id.company_id', 'in', company_ids)]"
+access_ir_model_approval_manager,ir.model approvals manager,ir.model,scidecs_approvals.group_approval_manager,r,
+access_ir_model_fields_approval_manager,ir.model.fields approvals manager,ir.model.fields,scidecs_approvals.group_approval_manager,r,
