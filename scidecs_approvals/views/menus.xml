@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="menu_scidecs_approvals_root" name="Approvals" sequence="90" groups="base.group_user"
+              web_icon="scidecs_approvals,static/description/icon.png"/>
+    <menuitem id="menu_approval_waiting" name="To Approve" parent="menu_scidecs_approvals_root"
+              action="action_approval_request_waiting" sequence="10"/>
+    <menuitem id="menu_approval_mine" name="My Requests" parent="menu_scidecs_approvals_root"
+              action="action_approval_request_mine" sequence="20"/>
+    <menuitem id="menu_approval_all" name="All Requests" parent="menu_scidecs_approvals_root"
+              action="action_approval_request_all" sequence="30"/>
+    <menuitem id="menu_approval_away" name="When I'm Away" parent="menu_scidecs_approvals_root"
+              action="action_approval_absence" sequence="40"/>
+    <menuitem id="menu_approval_report" name="Waiting Time" parent="menu_scidecs_approvals_root"
+              action="action_approval_report" sequence="50" groups="scidecs_approvals.group_approval_manager"/>
+    <menuitem id="menu_approval_config" name="Configuration" parent="menu_scidecs_approvals_root" sequence="90"
+              groups="scidecs_approvals.group_approval_manager"/>
+    <menuitem id="menu_approval_setup" name="Quick Set-up" parent="menu_approval_config" action="action_approval_setup" sequence="10"/>
+    <menuitem id="menu_approval_rule" name="Rules" parent="menu_approval_config" action="action_approval_rule" sequence="20"/>
+    <menuitem id="menu_approval_absence_all" name="Absences" parent="menu_approval_config" action="action_approval_absence_all" sequence="30"/>
+</odoo>

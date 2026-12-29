@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="scidecs_approvals.Band">
+        <div t-if="this.data" t-attf-class="o_scidecs_approval_band alert alert-{{this.color}} mb-0 rounded-0 d-flex flex-wrap align-items-center gap-2" role="status">
+            <div class="flex-grow-1">
+                <div class="fw-bold"><t t-out="this.title"/></div>
+                <div t-if="this.data.changed.length"><t t-out="this.changedText"/></div>
+                <div t-if="this.data.refused" t-out="this.refusedText"/>
+                <div class="d-flex flex-wrap column-gap-3">
+                    <span t-foreach="this.data.steps" t-as="step" t-key="step.id" t-att-class="this.stepClass(step)">
+                        <i t-if="this.newIcons" class="oi me-1" t-att-data-icon="this.stepIcon(step)"/><i t-else="" t-attf-class="fa {{this.stepIcon(step)}} me-1"/><t t-out="step.name"/>: <t t-out="step.people"/>
+                    </span>
+                </div>
+                <div t-if="this.data.hint" class="small" t-out="this.data.hint"/>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <button t-if="this.data.can_ask" type="button" class="btn btn-primary btn-sm" t-att-disabled="this.state.busy" t-on-click="() => this.ask()">Ask for Approval</button>
+                <t t-if="this.data.can_decide">
+                    <button type="button" class="btn btn-primary btn-sm" t-att-disabled="this.state.busy" t-on-click="() => this.press('action_approve')">Approve</button>
+                    <button type="button" class="btn btn-secondary btn-sm" t-att-disabled="this.state.busy" t-on-click="() => this.press('action_refuse')">Refuse</button>
+                </t>
+                <button t-if="this.data.can_hand_over" type="button" class="btn btn-secondary btn-sm" t-att-disabled="this.state.busy" t-on-click="() => this.press('action_hand_over')">Hand Over</button>
+                <button t-if="this.data.can_withdraw" type="button" class="btn btn-secondary btn-sm" t-att-disabled="this.state.busy" t-on-click="() => this.press('action_withdraw')">Withdraw</button>
+                <button t-if="this.data.request_id" type="button" class="btn btn-link btn-sm" t-on-click="() => this.open()">Details</button>
+            </div>
+        </div>
+    </t>
+</templates>

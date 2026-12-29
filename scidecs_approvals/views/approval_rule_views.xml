@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_approval_rule_list" model="ir.ui.view">
+        <field name="name">approval.flow.rule.list</field>
+        <field name="model">approval.flow.rule</field>
+        <field name="arch" type="xml">
+            <tree string="Rules">
+                <header>
+                    <button name="%(action_approval_setup)d" type="action" string="Quick Set-up" display="always"/>
+                </header>
+                <field name="sequence" widget="handle"/>
+                <field name="name"/>
+                <field name="model_id"/>
+                <field name="button_id"/>
+                <field name="step_ids" widget="many2many_tags" string="Steps"/>
+                <field name="company_id" groups="base.group_multi_company" placeholder="All"/>
+                <field name="active" widget="boolean_toggle"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_approval_rule_form" model="ir.ui.view">
+        <field name="name">approval.flow.rule.form</field>
+        <field name="model">approval.flow.rule</field>
+        <field name="arch" type="xml">
+            <form string="Rule">
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_requests" type="object" class="oe_stat_button" icon="fa-check-square-o">
+                            <field name="request_count" widget="statinfo" string="Requests"/>
+                        </button>
+                    </div>
+                    <widget name="web_ribbon" title="Switched Off" bg_color="text-bg-secondary" invisible="active"/>
+                    <field name="active" invisible="1"/>
+                    <field name="available_model_ids" invisible="1"/>
+                    <field name="model_name" invisible="1"/>
+                    <div class="oe_title">
+                        <label for="name"/>
+                        <h1><field name="name" placeholder="Purchase orders from 50,000"/></h1>
+                    </div>
+                    <group>
+                        <group string="What is held">
+                            <field name="model_id" domain="[('id', 'in', available_model_ids)]" options="{'no_create': True, 'no_open': True}"/>
+                            <field name="button_id" options="{'no_create': True, 'no_open': True}"
+                                   context="{'approval_technical_names': True}"/>
+                            <field name="status_ids" widget="many2many_tags" options="{'no_create': True}"/>
+                        </group>
+                        <group string="Where it applies">
+                            <field name="company_id" groups="base.group_multi_company" options="{'no_create': True}" placeholder="All companies"/>
+                            <field name="amount_field_id" options="{'no_create': True, 'no_open': True}"/>
+                            <field name="currency_id" options="{'no_create': True, 'no_open': True}" invisible="not amount_field_id"/>
+                        </group>
+                    </group>
+                    <group>
+                        <field name="domain" widget="domain" options="{'model': 'model_name'}" invisible="not model_id"/>
+                    </group>
+                    <notebook>
+                        <page string="Steps" name="steps">
+                            <p class="text-muted">People are asked one step after the other. A step is left out when the amount is below its limit.</p>
+                            <field name="step_ids" context="{'default_currency_id': currency_id}">
+                                <tree>
+                                    <field name="sequence" widget="handle"/>
+                                    <field name="name"/>
+                                    <field name="currency_id" column_invisible="1"/>
+                                    <field name="amount_from" widget="monetary" column_invisible="not parent.amount_field_id"/>
+                                    <field name="summary"/>
+                                    <field name="remind_user_id" optional="hide"/>
+                                </tree>
+                                <form string="Step">
+                                    <sheet>
+                                        <field name="currency_id" invisible="1"/>
+                                        <field name="model_id" invisible="1"/>
+                                        <field name="model_name" invisible="1"/>
+                                        <group>
+                                            <group>
+                                                <field name="name"/>
+                                                <field name="amount_from" widget="monetary" invisible="not parent.amount_field_id"/>
+                                                <field name="kind"/>
+                                                <field name="user_ids" widget="many2many_tags" options="{'no_create': True}"
+                                                       invisible="kind != 'users'" required="kind == 'users'"/>
+                                                <field name="group_id" options="{'no_create': True, 'no_open': True}"
+                                                       invisible="kind != 'group'" required="kind == 'group'"/>
+                                                <field name="field_id" options="{'no_create': True, 'no_open': True}"
+                                                       invisible="kind != 'field'" required="kind == 'field'"/>
+                                            </group>
+                                            <group>
+                                                <field name="need"/>
+                                                <field name="need_count" invisible="need != 'count'"/>
+                                                <field name="remind_days"/>
+                                                <field name="remind_user_id" options="{'no_create': True, 'no_open': True}"
+                                                       invisible="not remind_days" required="remind_days"/>
+                                            </group>
+                                        </group>
+                                        <group>
+                                            <field name="domain" widget="domain" options="{'model': 'model_name'}"/>
+                                        </group>
+                                    </sheet>
+                                </form>
+                            </field>
+                        </page>
+                        <page string="Options" name="options">
+                            <group>
+                                <group>
+                                    <field name="auto_run"/>
+                                    <field name="allow_self"/>
+                                    <field name="include_automatic"/>
+                                </group>
+                                <group>
+                                    <field name="watch_field_ids" widget="many2many_tags" options="{'no_create': True}"/>
+                                    <field name="hint" placeholder="Attach two quotations from other vendors."/>
+                                </group>
+                            </group>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_approval_rule_search" model="ir.ui.view">
+        <field name="name">approval.flow.rule.search</field>
+        <field name="model">approval.flow.rule</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="model_id"/>
+                <filter name="off" string="Switched Off" domain="[('active', '=', False)]"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_approval_rule" model="ir.actions.act_window">
+        <field name="name">Rules</field>
+        <field name="res_model">approval.flow.rule</field>
+        <field name="view_mode">tree,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No document needs approval yet</p>
+            <p>Use Quick Set-up for orders, bills, payments and transfers. Press New for any other document.</p>
+        </field>
+    </record>
+</odoo>

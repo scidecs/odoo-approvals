@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_approval_absence_list" model="ir.ui.view">
+        <field name="name">approval.flow.absence.list</field>
+        <field name="model">approval.flow.absence</field>
+        <field name="arch" type="xml">
+            <tree string="Absences" editable="bottom">
+                <field name="user_id" widget="many2one_avatar_user" readonly="not context.get('approval_everyone')" force_save="1"
+                       options="{'no_create': True}"/>
+                <field name="stand_in_id" widget="many2one_avatar_user" options="{'no_create': True}"/>
+                <field name="date_from"/>
+                <field name="date_to"/>
+                <field name="note"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="action_approval_absence" model="ir.actions.act_window">
+        <field name="name">When I'm Away</field>
+        <field name="res_model">approval.flow.absence</field>
+        <field name="view_mode">tree</field>
+        <field name="domain">[('user_id', '=', uid)]</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Choose who answers while you are away</p>
+            <p>Your stand-in can approve and refuse for you between the two dates. Each answer shows who gave it and for whom.</p>
+        </field>
+    </record>
+
+    <record id="action_approval_absence_all" model="ir.actions.act_window">
+        <field name="name">Absences</field>
+        <field name="res_model">approval.flow.absence</field>
+        <field name="view_mode">tree</field>
+        <field name="context">{'approval_everyone': True}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No absences</p>
+            <p>Add a stand-in for someone who is away and could not do it themselves.</p>
+        </field>
+    </record>
+</odoo>
